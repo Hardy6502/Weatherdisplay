@@ -13,16 +13,25 @@
 #include <heltec_unofficial.h> // Manages V3 OLED and power initialization
 #include "MyCreds.h" // Contains API key and WiFi credentials
 
+// NTP Server configurations
+const char* ntpServer = "192.168.179.1"; // Fritzbox is NTP server in Guest WLAN
 
+// Timezobe settings
+const char* time_zone = "CET-1CEST,M3.5.0,M10.5.0/3";
+
+// read values from include file
 const char* apiKey = API_KEY;
 const char* ssid = WIFI_SSID;
 const char* password = WIFI_PASSWORD;
 
+// setup display coordinates for weather information
 const char* cities[] = {"Weiperfelden,DE", "Frankfurt,DE", "Reutlingen,DE", "Malente,DE"};
 int currentCityIndex = 0;
 int maxCities = sizeof(cities) / sizeof(cities[0]);
 const char* city = cities[currentCityIndex];
 
+
+// Structure to hold weather data
 struct WeatherData {
   float tempCelsius;
   int humidity;
@@ -32,6 +41,7 @@ struct WeatherData {
   float windSpeed;
 };
 
+// Function to enable WiFi connection and display status on OLED
 void enable_wifi() {
   // Establish WiFi Connection
   display.println("Connecting to WiFi...");
@@ -41,15 +51,17 @@ void enable_wifi() {
     Serial.print(".");
     display.print(".");
     display.display();
-    delay(500);
+    heltec_delay(500);
   }
   display.println("WiFi Connected!");
+  String ipAddress = "IP: " + WiFi.localIP().toString();
+  display.println(ipAddress);
   heltec_delay(2000); // Pause for 2 seconds
 }
 
 
 
-
+// Function to fetch weather data from OpenWeatherMap API for a given city
 WeatherData Get_payload(String city) {
   WeatherData weatherData;
 
@@ -100,7 +112,7 @@ WeatherData Get_payload(String city) {
 }
 
 
-
+// Function to update the OLED display with the latest weather data
 void Update_Display(WeatherData weatherData) {
   display.clear();
   display.setFont(ArialMT_Plain_10);
@@ -113,6 +125,7 @@ void Update_Display(WeatherData weatherData) {
   display.display();
 }
 
+// Function to handle button press and cycle through cities
 void handleButtonPress() {
   
   currentCityIndex = (currentCityIndex + 1) % maxCities;
@@ -121,9 +134,43 @@ void handleButtonPress() {
   Update_Display(weatherData);
 }
 
+void read_NTP() {
+  // Configure time synchronization with hardware timezone rendering
+  configTzTime(time_zone, ntpServer, "pool.ntp.org");
+
+  // Wait briefly for NTP adjustment to register locally
+  struct tm timeinfo;
+  while(!getLocalTime(&timeinfo)) {
+    heltec_delay(200);
+  }
+}
+
+void printLocalTime() {
+  read_NTP(); // Ensure NTP time is read and synchronized
+  struct tm timeinfo;
+  if(!getLocalTime(&timeinfo)) {
+    display.println("Time Error");
+    return;
+  }
+
+    // Format and print Date (YYYY-MM-DD)
+  char dateBuff[20];
+  strftime(dateBuff, sizeof(dateBuff), "%d-%m-%Y", &timeinfo);
+   // Format and print Time (HH:MM:SS)
+  display.setTextAlignment(TEXT_ALIGN_CENTER);
+  char timeBuff[20];
+  strftime(timeBuff, sizeof(timeBuff), "%H:%M:%S", &timeinfo);
+  display.setFont(ArialMT_Plain_24);
+  display.drawString(64, 26, timeBuff);
+
+  // Push buffer to the screen
+  display.display();
+}
+
+// Main setup function
 void setup() {
-  // Initialize Heltec hardware (OLED, Serial at 115200)
-  heltec_ve(true); // IMPORTANT: Enable external power for the display
+  // Initialize Heltec hardware (OLED, power management, etc.)
+  heltec_ve(true); // IMPORTANT: HELTEC V3 has a power switch for the display, which must be enabled before initializing the display.
   heltec_setup();
   display.clear();
   display.setFont(ArialMT_Plain_10);
@@ -131,26 +178,31 @@ void setup() {
   display.display();
  
   enable_wifi();
+  // Fetch and display weather data for the initial city
   WeatherData weatherData = Get_payload(city);
+  // Update the display with the fetched weather data
   Update_Display(weatherData);
 }
 
 
+// Main loop function
 void loop() {
   heltec_loop(); // important to get the infos about keypress
   
-// 1. Prüft, ob der Button LANG gedrückt und JETZT losgelassen wurde
+// check for long press
   if (button.event(OVER(1500))) {
     display.clear();
-    display.drawString(0, 0, "Aktion: Langer Tastendruck erkannt!");
+    display.drawString(0, 0, "NTP-Time:");
+    printLocalTime();
     display.display();
+    heltec_delay(2000); // Wait for 2 seconds before returning to the main loop
   }
 
-  // 2. Prüft auf einen normalen Klick (wird bei einem Longpress automatisch ignoriert)
+  // check for short press
   if (button.event(UNDER(1500))) {
      handleButtonPress();
   }
-
+  // Wait for a short period before the next loop iteration
   heltec_delay(10); // Verhindert eine CPU-Überlastung
 
 }
