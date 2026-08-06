@@ -1,4 +1,10 @@
 // Main source file for the weather and NTP display project
+// This program fetches weather data for multiple cities using an API and displays it on an OLED screen.
+// It also synchronizes time using NTP and manages power for the Heltec ESP32 board.
+// The program cycles through predefined cities and updates the display with current weather conditions.
+// Locations can be changed by button press (PRG).
+// WiFi credentials and API keys are stored securely in a separate header file.
+// The display updates periodically to show the latest weather information.
 
 #include <Arduino.h>
 #include <WiFi.h>
@@ -12,7 +18,7 @@ const char* apiKey = API_KEY;
 const char* ssid = WIFI_SSID;
 const char* password = WIFI_PASSWORD;
 
-const char* cities[] = {"Butzbach,DE", "Frankfurt,DE", "Reutlingen,DE", "Malente,DE"};
+const char* cities[] = {"Weiperfelden,DE", "Frankfurt,DE", "Reutlingen,DE", "Malente,DE"};
 int currentCityIndex = 0;
 int maxCities = sizeof(cities) / sizeof(cities[0]);
 const char* city = cities[currentCityIndex];
@@ -64,7 +70,7 @@ WeatherData Get_payload(String city) {
       // Parse JSON and display weather data
       // Allocate a JsonDocument with a reasonable capacity
       // Adjust size if your JSON payload is larger.
-      DynamicJsonDocument doc(2048);
+      JsonDocument doc;
       DeserializationError error = deserializeJson(doc, payload);
 
       if (error) {
@@ -74,8 +80,7 @@ WeatherData Get_payload(String city) {
         return weatherData; // Return empty structure in case of error
       }
 
-      // Extract values from the JSON document
-      //float tempKelvin = doc["main"]["temp"];
+    
       weatherData.tempCelsius = doc["main"]["temp"];
       weatherData.humidity = doc["main"]["humidity"];
       weatherData.pressure = doc["main"]["pressure"];
@@ -99,7 +104,7 @@ WeatherData Get_payload(String city) {
 void Update_Display(WeatherData weatherData) {
   display.clear();
   display.setFont(ArialMT_Plain_10);
-  display.drawString(0, 0, "Weather for " + String(city));
+  display.drawString(0, 0, "Weather: " + String(city));
   display.drawString(0, 12, "Temp: " + String(weatherData.tempCelsius, 1) + " C");
   display.drawString(0, 22, "Humidity: " + String(weatherData.humidity) + " %");
   display.drawString(0, 32, "Pressure: " + String(weatherData.pressure) + " mbar");
@@ -124,7 +129,7 @@ void setup() {
   display.setFont(ArialMT_Plain_10);
   //
   display.display();
-  // Serial.begin(115200);
+ 
   enable_wifi();
   WeatherData weatherData = Get_payload(city);
   Update_Display(weatherData);
@@ -148,13 +153,6 @@ void loop() {
 
   heltec_delay(10); // Verhindert eine CPU-Überlastung
 
-
-
-  // if (button.pressed()) {
-  // Button was pressed once
-  //   handleButtonPress();
-  // }
-  // Your existing loop code
 }
 
 
