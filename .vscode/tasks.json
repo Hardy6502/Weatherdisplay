@@ -1,0 +1,95 @@
+{
+	"version": "2.0.0",
+	"tasks": [
+		{
+			"label": "Install Libraries",
+			"type": "shell",
+			"command": "pio",
+			"args": [
+				"lib",
+				"install",
+				"WiFi",
+				"HTTPClient",
+				"Adafruit GFX Library",
+				"Adafruit SSD1306"
+			],
+			"isBackground": false,
+			"problemMatcher": [
+				"$gcc"
+			],
+			"group": "build"
+		},
+		{
+			"label": "Install ArduinoJson Library",
+			"type": "shell",
+			"command": "pio",
+			"args": [
+				"lib",
+				"install",
+				"bblanchon/ArduinoJson"
+			],
+			"isBackground": false,
+			"problemMatcher": [
+				"$gcc"
+			],
+			"group": "build"
+		},
+		
+		{
+			"label": "Build Project",
+			"type": "shell",
+			"command": "C:\\Users\\Hartmut\\.platformio\\penv\\Scripts\\platformio.exe",
+			"args": [
+				"run"
+			],
+			"isBackground": false,
+			"problemMatcher": [
+				"$gcc"
+			],
+			"group": "build"
+		},
+		{
+			"label": "Install ArduinoJson Library",
+			"type": "shell",
+			"command": "C:\\Users\\Hartmut\\.platformio\\penv\\Scripts\\platformio.exe",
+			"args": [
+				"lib",
+				"install",
+				"bblanchon/ArduinoJson"
+			],
+			"isBackground": false,
+			"problemMatcher": [
+				"$gcc"
+			],
+			"group": "build"
+		},
+		{
+			"label": "Install ArduinoJson Library",
+			"type": "shell",
+			"command": "C:\\Users\\Hartmut\\.platformio\\penv\\Scripts\\platformio.exe",
+			"args": [
+				"lib",
+				"install",
+				"bblanchon/ArduinoJson"
+			],
+			"isBackground": false,
+			"problemMatcher": [
+				"$gcc"
+			],
+			"group": "build"
+		},
+		{
+			"label": "Build Project",
+			"type": "shell",
+			"command": "C:\\Users\\Hartmut\\.platformio\\penv\\Scripts\\platformio.exe",
+			"args": [
+				"run"
+			],
+			"isBackground": false,
+			"problemMatcher": [
+				"$gcc"
+			],
+			"group": "build"
+		}
+	]
+}

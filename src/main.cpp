@@ -1,0 +1,160 @@
+// Main source file for the weather and NTP display project
+
+#include <Arduino.h>
+#include <WiFi.h>
+#include <HTTPClient.h>
+#include <ArduinoJson.h>
+#include <heltec_unofficial.h> // Manages V3 OLED and power initialization
+#include "MyCreds.h" // Contains API key and WiFi credentials
+
+
+const char* apiKey = API_KEY;
+const char* ssid = WIFI_SSID;
+const char* password = WIFI_PASSWORD;
+
+const char* cities[] = {"Butzbach,DE", "Frankfurt,DE", "Reutlingen,DE", "Malente,DE"};
+int currentCityIndex = 0;
+int maxCities = sizeof(cities) / sizeof(cities[0]);
+const char* city = cities[currentCityIndex];
+
+struct WeatherData {
+  float tempCelsius;
+  int humidity;
+  int pressure;
+  String sizeClouds;
+  const char* weather;
+  float windSpeed;
+};
+
+void enable_wifi() {
+  // Establish WiFi Connection
+  display.println("Connecting to WiFi...");
+  display.println("SSID:" + String(ssid));
+   WiFi.begin(ssid, password);
+  while (WiFi.status() != WL_CONNECTED) {
+    Serial.print(".");
+    display.print(".");
+    display.display();
+    delay(500);
+  }
+  display.println("WiFi Connected!");
+  heltec_delay(2000); // Pause for 2 seconds
+}
+
+
+
+
+WeatherData Get_payload(String city) {
+  WeatherData weatherData;
+
+  if (WiFi.status() == WL_CONNECTED) {
+    HTTPClient http;
+    String url = "http://api.openweathermap.org/data/2.5/weather?q=" + String(city) + "&appid=" + String(apiKey) + "&units=metric";
+    //
+    // http://api.openweathermap.org/data/2.5/find?q=butzbach,DE&units=metric&mode=json&APPID=... 
+    // returns something like that:
+    // {"coord":{"lon":8.6712,"lat":50.4339},"weather":[{"id":803,"main":"Clouds","description":"broken clouds","icon":"04n"}],"base":"stations","main":{"temp":298.85,"feels_like":298.73,"temp_min":295.34,"temp_max":298.85,"pressure":1016,"humidity":48,"sea_level":1016,"grnd_level":988},"visibility":10000,"wind":{"speed":1.35,"deg":305,"gust":2.96},"clouds":{"all":74},"dt":1785960576,"sys":{"type":2,"id":2012565,"country":"DE","sunrise":1785902314,"sunset":1785956645},"timezone":7200,"id":2940512,"name":"Butzbach","cod":200}
+    
+    http.begin(url);
+    int httpCode = http.GET();
+
+    if (httpCode > 0) {
+      String payload = http.getString(); // Get_Wheater_Payload
+
+      // Parse JSON and display weather data
+      // Allocate a JsonDocument with a reasonable capacity
+      // Adjust size if your JSON payload is larger.
+      DynamicJsonDocument doc(2048);
+      DeserializationError error = deserializeJson(doc, payload);
+
+      if (error) {
+        Serial.print(F("deserializeJson() failed: "));
+        Serial.println(error.f_str());
+        http.end(); // Close the connection
+        return weatherData; // Return empty structure in case of error
+      }
+
+      // Extract values from the JSON document
+      //float tempKelvin = doc["main"]["temp"];
+      weatherData.tempCelsius = doc["main"]["temp"];
+      weatherData.humidity = doc["main"]["humidity"];
+      weatherData.pressure = doc["main"]["pressure"];
+      weatherData.sizeClouds = String(doc["weather"][0]["description"].as<const char*>());
+      weatherData.weather = doc["weather"][0]["main"].as<const char*>();
+      weatherData.windSpeed = doc["wind"]["speed"];
+
+      http.end(); // Close the connection
+    } else {
+      display.println("Error on HTTP request");
+    }
+  } else {
+    display.println("WiFi not connected");
+  }
+
+  return weatherData;
+}
+
+
+
+void Update_Display(WeatherData weatherData) {
+  display.clear();
+  display.setFont(ArialMT_Plain_10);
+  display.drawString(0, 0, "Weather for " + String(city));
+  display.drawString(0, 12, "Temp: " + String(weatherData.tempCelsius, 1) + " C");
+  display.drawString(0, 22, "Humidity: " + String(weatherData.humidity) + " %");
+  display.drawString(0, 32, "Pressure: " + String(weatherData.pressure) + " mbar");
+  display.drawString(0, 42, "Wind Speed: " + String(weatherData.windSpeed, 1) + " m/s");
+  display.drawString(0, 52, "Clouds: " + weatherData.sizeClouds);
+  display.display();
+}
+
+void handleButtonPress() {
+  
+  currentCityIndex = (currentCityIndex + 1) % maxCities;
+  city = cities[currentCityIndex];
+  WeatherData weatherData = Get_payload(city);
+  Update_Display(weatherData);
+}
+
+void setup() {
+  // Initialize Heltec hardware (OLED, Serial at 115200)
+  heltec_ve(true); // IMPORTANT: Enable external power for the display
+  heltec_setup();
+  display.clear();
+  display.setFont(ArialMT_Plain_10);
+  //
+  display.display();
+  // Serial.begin(115200);
+  enable_wifi();
+  WeatherData weatherData = Get_payload(city);
+  Update_Display(weatherData);
+}
+
+
+void loop() {
+  heltec_loop(); // important to get the infos about keypress
+  
+// 1. Prüft, ob der Button LANG gedrückt und JETZT losgelassen wurde
+  if (button.event(OVER(1500))) {
+    display.clear();
+    display.drawString(0, 0, "Aktion: Langer Tastendruck erkannt!");
+    display.display();
+  }
+
+  // 2. Prüft auf einen normalen Klick (wird bei einem Longpress automatisch ignoriert)
+  if (button.event(UNDER(1500))) {
+     handleButtonPress();
+  }
+
+  heltec_delay(10); // Verhindert eine CPU-Überlastung
+
+
+
+  // if (button.pressed()) {
+  // Button was pressed once
+  //   handleButtonPress();
+  // }
+  // Your existing loop code
+}
+
+
