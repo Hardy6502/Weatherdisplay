@@ -1,9 +1,9 @@
 // Main source file for the weather and NTP display project
 // This program fetches weather data for multiple cities using an API and displays it on an OLED screen.
 // It also synchronizes time using NTP and manages power for the Heltec ESP32 board.
-// The program cycles through predefined cities and updates the display with current weather conditions.
+// The program cycles every 5s through predefined cities and updates the display with current weather conditions.
 // Button Press Rules:
-// - Short press (PRG): Cycle through cities.
+// - Short press (PRG): Cycle through cities manually.
 // - Long press (PRG): Toggle between weather display and NTP time display.
 // - Triple click (PRG): Show copyright information.
 // WiFi credentials and API keys are stored securely in a separate header file.
@@ -16,11 +16,12 @@
 #include <cmath> // Math library for calculations
 #include "MyCreds.h" // Contains API key and WiFi credentials
 
-const float version = 0.4; // Version of the program
+const float version = 0.5; // Version of the program
 const char compile_date[] = __DATE__ " " __TIME__; // Date and time of compilation
 int actual_state = 0; // Variable to track the current state 0=waether display, 1=ntp display, 2=tbd
 int internal_counter = 0; // Counter for internal timing and state management
-float local_temp = 0.0; // Variable to store the local temperature from the Heltec board's internal sensor
+// float local_temp = 0.0; // Variable to store the local temperature from the Heltec board's internal sensor
+int increment_Cycle = 0; // Counter to manage cycling through cities
 
 float tempFahrenheit = 0.0; // Read the temperature in Fahrenheit
 float tempCelsius = 0.0; // Convert to Celsius
@@ -169,8 +170,6 @@ float roundToDecimalPlaces(float value, int decimalPlaces) {
 
 void printLocalTime() {
 
-
-
   read_NTP(); // Ensure NTP time is read and synchronized
   struct tm timeinfo; // Structure to hold local time information
   if(!getLocalTime(&timeinfo)) { // Attempt to get local time
@@ -195,9 +194,9 @@ void printLocalTime() {
   display.clear(); // Clear the display buffer
   display.setFont(ArialMT_Plain_10); // Set font for the display
   display.setTextAlignment(TEXT_ALIGN_LEFT); // Set text alignment to left for the initial lines
-  display.drawString(0, 0, "NTP-Time:"); // Display the label for NTP time
+  display.drawString(0, 0, "BAT: " + String(heltec_vbat(),2) + "%"); // Display the label for battery level
   // display.drawString(64, 0, "Temp: " + String((tempFahrenheit), 1) + " F"); // Display the local temperature with one decimal place
-  display.drawString(64, 0, "Temp: " + String((tempCelsius)) + " C"); // Display the local temperature with one decimal place
+  display.drawString(62, 0, "Temp: " + String((roundToDecimalPlaces(tempCelsius,1))) + " C"); // Display the local temperature with one decimal place
   display.setTextAlignment(TEXT_ALIGN_CENTER); // Change text alignment to center for the date and time7  
   
   display.drawString(64, 20, dateBuff); // Display the formatted date at the center of the display
@@ -265,14 +264,24 @@ void loop() {
     WeatherData weatherData = Get_payload(city); // Fetch weather data for the current city
     Update_Display(weatherData); // Update the OLED display with the latest weather data
   } else if (actual_state == 1) {
+    increment_Cycle = 0;
     printLocalTime(); // Display NTP time if actual_state is 1
   }
   else if (actual_state == 2) {
     // show copyright info
     display.clear();
-    show_Copyright_Info();    
+    show_Copyright_Info();
+    increment_Cycle = 0;    
   }
   heltec_delay(100); // wait for 100ms
+  increment_Cycle++; // Increment the cycle counter for internal timing and state management
+  if (increment_Cycle % 50 == 0) // Every 5 seconds (50 * 100ms), cycle through cities if in weather display state
+  {
+    if (actual_state == 0) {
+      Cycle_Cities(); // Cycle through cities and update the display with new weather data
+      increment_Cycle = 0; // Reset the cycle counter after cycling through cities
+    }
+  } 
 }
 
 
