@@ -23,10 +23,12 @@ This project is designed to fetch weather data for multiple cities using an API 
 
 ## External Libraries
 The following libraries are required for this project:
-- `WiFi`: For connecting to WiFi networks.
-- `HTTPClient`: For making HTTP requests to fetch weather data.
-- `ArduinoJson`: For parsing JSON responses from the weather API.
-- `heltec_unofficial`: For managing the OLED display and power initialization on the Heltec ESP32 board.
+- `Arduino.h`: Core Arduino library for ESP32.
+- `WiFi.h`: For connecting to WiFi networks.
+- `HTTPClient.h`: For making HTTP requests to fetch weather data.
+- `ArduinoJson.h`: For parsing JSON responses from the weather API.
+- `heltec_unofficial.h`: For managing the OLED display and power initialization on the Heltec ESP32 board.
+- `cmath`: Math library for calculations.
 
 ## OpenWeatherMap API
 This project uses the OpenWeatherMap API to fetch weather data. You need to sign up for an API key at [OpenWeatherMap](https://openweathermap.org/) and include it in the `MyCreds.h` file.
