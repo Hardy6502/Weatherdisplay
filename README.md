@@ -1,7 +1,12 @@
 # Weather and NTP Display Project
 
 ## Overview
-This project is designed to fetch weather data for multiple cities using an API and display it on an OLED screen. It also synchronizes time using NTP and manages power for the Heltec ESP32 board. The program cycles through predefined cities and updates the display with current weather conditions. Locations can be changed by button press (PRG).
+This project is designed to fetch weather data for multiple cities using an API and display it on an OLED screen. It also synchronizes time using NTP and manages power for the Heltec ESP32 board. The program cycles through predefined cities and updates the display with current weather conditions.
+
+### Button Press Rules:
+- **Short press (PRG)**: Cycle through cities.
+- **Long press (PRG)**: Toggle between weather display and NTP time display.
+- **Triple click (PRG)**: Show copyright information.
 
 ### Recent Updates
 - Improved error handling for API requests and display rendering.
@@ -14,8 +19,7 @@ This project is designed to fetch weather data for multiple cities using an API 
 - Synchronizes time&date using NTP.
 - Manages power for the Heltec ESP32 board.
 - Allows changing locations via short button press (PRG).
-- Allows switching to the NTP Time display for 5 seconds via long button press (PRG).
-- Displays the value og the interanl Temp-Sensor of the HELTEC V3-Board
+- Displays the value of the internal Temp-Sensor of the HELTEC V3-Board
 
 ## External Libraries
 The following libraries are required for this project:

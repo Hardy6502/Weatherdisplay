@@ -2,17 +2,28 @@
 // This program fetches weather data for multiple cities using an API and displays it on an OLED screen.
 // It also synchronizes time using NTP and manages power for the Heltec ESP32 board.
 // The program cycles through predefined cities and updates the display with current weather conditions.
-// Locations can be changed by button press (PRG).
+// Button Press Rules:
+// - Short press (PRG): Cycle through cities.
+// - Long press (PRG): Toggle between weather display and NTP time display.
+// - Triple click (PRG): Show copyright information.
 // WiFi credentials and API keys are stored securely in a separate header file.
-// The display updates periodically to show the latest weather information.
-// Recent changes include improved error handling and optimized display rendering.
 
 #include <Arduino.h> // Core Arduino library for ESP32
 #include <WiFi.h> // WiFi library for ESP32
 #include <HTTPClient.h> // HTTP client library for making API requests
 #include <ArduinoJson.h> // JSON parsing library for handling API responses
 #include <heltec_unofficial.h> // Manages V3 OLED and power initialization
+#include <cmath> // Math library for calculations
 #include "MyCreds.h" // Contains API key and WiFi credentials
+
+const float version = 0.4; // Version of the program
+const char compile_date[] = __DATE__ " " __TIME__; // Date and time of compilation
+int actual_state = 0; // Variable to track the current state 0=waether display, 1=ntp display, 2=tbd
+int internal_counter = 0; // Counter for internal timing and state management
+float local_temp = 0.0; // Variable to store the local temperature from the Heltec board's internal sensor
+
+float tempFahrenheit = 0.0; // Read the temperature in Fahrenheit
+float tempCelsius = 0.0; // Convert to Celsius
 
 // NTP Server configurations
 const char* ntpServer = "192.168.179.1"; // Fritzbox is NTP server in Guest WLAN
@@ -58,7 +69,7 @@ void enable_wifi() {
     heltec_delay(500);
   }
   display.println("WiFi Connected!");
-  String ipAddress = "IP: " + WiFi.localIP().toString();
+  String ipAddress = "IP: " + WiFi.localIP().toString(); // Get the local IP address and display it on the OLED
   display.println(ipAddress);
   heltec_delay(2000); // Pause for 2 seconds
 }
@@ -120,7 +131,7 @@ WeatherData Get_payload(String city) {
 void Update_Display(WeatherData weatherData) {
   display.clear();
   display.setFont(ArialMT_Plain_10);
-   display.setTextAlignment(TEXT_ALIGN_LEFT);
+  display.setTextAlignment(TEXT_ALIGN_LEFT);
   display.drawString(0, 0, "Weather: " + String(city)); // Display the city name
   display.drawString(0, 12, "Temp: " + String(weatherData.tempCelsius, 1) + " C"); // Display temperature
   display.drawString(0, 22, "Humidity: " + String(weatherData.humidity) + " %"); // Display humidity
@@ -131,7 +142,7 @@ void Update_Display(WeatherData weatherData) {
 }
 
 // Function to handle button press and cycle through cities
-void handleButtonPress() {
+void Cycle_Cities() { // Function to cycle through cities on button press
   
   currentCityIndex = (currentCityIndex + 1) % maxCities; // Cycle through cities
   city = cities[currentCityIndex]; // Update the current city based on the button press
@@ -151,7 +162,15 @@ void read_NTP() {
   }
 }
 
+float roundToDecimalPlaces(float value, int decimalPlaces) {
+    float multiplier = pow(10, decimalPlaces);
+    return round(value * multiplier) / multiplier;
+}
+
 void printLocalTime() {
+
+
+
   read_NTP(); // Ensure NTP time is read and synchronized
   struct tm timeinfo; // Structure to hold local time information
   if(!getLocalTime(&timeinfo)) { // Attempt to get local time
@@ -159,25 +178,65 @@ void printLocalTime() {
     return;
   }
 
+  if (internal_counter %100 == 0) {
+    // local_temp = roundToDecimalPlaces(heltec_temperature(), 1);
+    tempFahrenheit = heltec_temperature(); // Read the temperature in Fahrenheit
+    tempCelsius = (tempFahrenheit - 32) * 5 / 9;
+    internal_counter = 0; // Reset the counter after reading temperature
+  }
+
   char dateBuff[20]; // Buffer to hold formatted date string
   char timeBuff[20]; // Buffer to hold formatted time string
   strftime(dateBuff, sizeof(dateBuff), "%d.%m.%Y", &timeinfo);  // Format and print Date (DD.MM.YYYY)
   strftime(timeBuff, sizeof(timeBuff), "%H:%M:%S", &timeinfo); // Format and print Time (HH:MM:SS)
-
-  float local_temp = heltec_temperature(); 
+ 
   // Get the local temperature from the Heltec board's internal sensor
 
   display.clear(); // Clear the display buffer
   display.setFont(ArialMT_Plain_10); // Set font for the display
   display.setTextAlignment(TEXT_ALIGN_LEFT); // Set text alignment to left for the initial lines
   display.drawString(0, 0, "NTP-Time:"); // Display the label for NTP time
-  display.drawString(64, 0, "Temp: " + String((local_temp - 32) * 5 / 9, 1) + " C"); // Display the local temperature with one decimal place
+  // display.drawString(64, 0, "Temp: " + String((tempFahrenheit), 1) + " F"); // Display the local temperature with one decimal place
+  display.drawString(64, 0, "Temp: " + String((tempCelsius)) + " C"); // Display the local temperature with one decimal place
   display.setTextAlignment(TEXT_ALIGN_CENTER); // Change text alignment to center for the date and time7  
   
-  display.drawString(64, 12, dateBuff); // Display the formatted date at the center of the display
+  display.drawString(64, 20, dateBuff); // Display the formatted date at the center of the display
   display.setFont(ArialMT_Plain_24); // Set a larger font for the time display
-  display.drawString(64, 26, timeBuff); // Display the formatted time at the center of the display
+  display.drawString(64, 34, timeBuff); // Display the formatted time at the center of the display
   display.display(); // Update the OLED display with the new content
+}
+
+
+void checkButtonPress() {
+  // Check for button press events and handle accordingly
+  button.update(); // Update the button state, not clear if nesscary !
+  if (button.isTripleClick()) {
+    actual_state = 2; //
+  }
+
+
+// check for long press
+  if (button.event(OVER(1500))) { // Long press detected, display NTP time
+    actual_state = (actual_state == 0) ? 1 : 0; // Toggle between 0 and 1
+  }
+else if (button.event(UNDER(1500)) && (actual_state == 0)) { // Short press detected, cycle through cities only if in weather display state 
+  Cycle_Cities(); // Cycle through cities and update the display with new weather data  
+}
+    // Wait for a short period before the next loop iteration
+  heltec_delay(10); 
+}//
+
+void show_Copyright_Info() {
+  display.setFont(ArialMT_Plain_10);
+  display.setTextAlignment(TEXT_ALIGN_CENTER);
+  display.drawString(64, 0, "Weather Display V" + String(version));
+  display.drawString(64, 12, String(compile_date));
+  display.drawString(64, 24, "by HE (2026)");
+  display.drawString(64, 36, "All rights reserved.");
+  // display.drawString(64, 48, "Bla@blubb.com");
+  display.display();
+  actual_state = 0; // Reset to weather display state after showing copyright info
+  heltec_delay(4000); // Wait for 2 seconds before returning to the main display
 }
 
 // Main setup function
@@ -192,35 +251,31 @@ void setup() {
  
   enable_wifi(); // Establish WiFi connection and display status on OLED
   // Fetch and display weather data for the initial city
-  WeatherData weatherData = Get_payload(city); // Fetch weather data for the initial city
+  //WeatherData weatherData = Get_payload(city); // Fetch weather data for the initial city
   // Update the display with the fetched weather data
-  Update_Display(weatherData); // Update the OLED display with the latest weather data
+ // Update_Display(weatherData); // Update the OLED display with the latest weather data
 }
-
 
 // Main loop function
 void loop() {
   heltec_loop(); // important to get the infos about keypress
-  
-// check for long press
-  if (button.event(OVER(1500))) { // Long press detected, display NTP time
+  checkButtonPress(); // Check for button press events and handle accordingly 
+  if (actual_state == 0) {
+    // Fetch and display weather data for the current city
+    WeatherData weatherData = Get_payload(city); // Fetch weather data for the current city
+    Update_Display(weatherData); // Update the OLED display with the latest weather data
+  } else if (actual_state == 1) {
+    printLocalTime(); // Display NTP time if actual_state is 1
+  }
+  else if (actual_state == 2) {
+    // show copyright info
     display.clear();
-    display.setFont(ArialMT_Plain_10);
-    display.setTextAlignment(TEXT_ALIGN_CENTER);
-    display.drawString(0, 0, "NTP-Time:");
-    printLocalTime();
-    display.display();
-    heltec_delay(5000); // Display NTP time for 5 seconds
-     handleButtonPress(); // Return to the main loop and update the display with the next city
+    show_Copyright_Info();    
   }
-
-  // check for short press
-  if (button.event(UNDER(1500))) { // Short press detected, cycle through cities and update display
-     handleButtonPress();
-  }
-  // Wait for a short period before the next loop iteration
-  heltec_delay(10); //
-
+  heltec_delay(100); // wait for 100ms
 }
+
+
+
 
 
