@@ -6,17 +6,17 @@
 // WiFi credentials and API keys are stored securely in a separate header file.
 // The display updates periodically to show the latest weather information.
 
-#include <Arduino.h>
-#include <WiFi.h>
-#include <HTTPClient.h>
-#include <ArduinoJson.h>
+#include <Arduino.h> // Core Arduino library for ESP32
+#include <WiFi.h> // WiFi library for ESP32
+#include <HTTPClient.h> // HTTP client library for making API requests
+#include <ArduinoJson.h> // JSON parsing library for handling API responses
 #include <heltec_unofficial.h> // Manages V3 OLED and power initialization
 #include "MyCreds.h" // Contains API key and WiFi credentials
 
 // NTP Server configurations
 const char* ntpServer = "192.168.179.1"; // Fritzbox is NTP server in Guest WLAN
 
-// Timezobe settings
+// Timezone settings
 const char* time_zone = "CET-1CEST,M3.5.0,M10.5.0/3";
 
 // read values from include file
@@ -25,7 +25,7 @@ const char* ssid = WIFI_SSID;
 const char* password = WIFI_PASSWORD;
 
 // setup display coordinates for weather information
-const char* cities[] = {"Weiperfelden,DE", "Frankfurt,DE", "Reutlingen,DE", "Malente,DE"};
+const char* cities[] = {"Weiperfelden,DE", "Frankfurt,DE", "Reutlingen,DE", "Malente,DE", "Bremen,DE"};
 int currentCityIndex = 0;
 int maxCities = sizeof(cities) / sizeof(cities[0]);
 const char* city = cities[currentCityIndex];
@@ -44,6 +44,9 @@ struct WeatherData {
 // Function to enable WiFi connection and display status on OLED
 void enable_wifi() {
   // Establish WiFi Connection
+  display.setFont(ArialMT_Plain_10);
+   display.setTextAlignment(TEXT_ALIGN_LEFT);
+  display.clear();
   display.println("Connecting to WiFi...");
   display.println("SSID:" + String(ssid));
    WiFi.begin(ssid, password);
@@ -86,19 +89,19 @@ WeatherData Get_payload(String city) {
       DeserializationError error = deserializeJson(doc, payload);
 
       if (error) {
-        Serial.print(F("deserializeJson() failed: "));
-        Serial.println(error.f_str());
+        display.clear();
+        display.print(F("deserializeJson() failed: "));
+        display.println(error.f_str());
         http.end(); // Close the connection
         return weatherData; // Return empty structure in case of error
       }
-
     
-      weatherData.tempCelsius = doc["main"]["temp"];
-      weatherData.humidity = doc["main"]["humidity"];
-      weatherData.pressure = doc["main"]["pressure"];
-      weatherData.sizeClouds = String(doc["weather"][0]["description"].as<const char*>());
-      weatherData.weather = doc["weather"][0]["main"].as<const char*>();
-      weatherData.windSpeed = doc["wind"]["speed"];
+      weatherData.tempCelsius = doc["main"]["temp"]; // Extract temperature in Celsius
+      weatherData.humidity = doc["main"]["humidity"]; // Extract humidity percentage
+      weatherData.pressure = doc["main"]["pressure"]; // Extract atmospheric pressure in hPa
+      weatherData.sizeClouds = String(doc["weather"][0]["description"].as<const char*>()); // Extract weather description
+      weatherData.weather = doc["weather"][0]["main"].as<const char*>(); // Extract main weather condition (e.g., Clear, Clouds, Rain)
+      weatherData.windSpeed = doc["wind"]["speed"]; // Extract wind speed in m/s
 
       http.end(); // Close the connection
     } else {
@@ -116,72 +119,81 @@ WeatherData Get_payload(String city) {
 void Update_Display(WeatherData weatherData) {
   display.clear();
   display.setFont(ArialMT_Plain_10);
-  display.drawString(0, 0, "Weather: " + String(city));
-  display.drawString(0, 12, "Temp: " + String(weatherData.tempCelsius, 1) + " C");
-  display.drawString(0, 22, "Humidity: " + String(weatherData.humidity) + " %");
-  display.drawString(0, 32, "Pressure: " + String(weatherData.pressure) + " mbar");
-  display.drawString(0, 42, "Wind Speed: " + String(weatherData.windSpeed, 1) + " m/s");
-  display.drawString(0, 52, "Clouds: " + weatherData.sizeClouds);
-  display.display();
+   display.setTextAlignment(TEXT_ALIGN_LEFT);
+  display.drawString(0, 0, "Weather: " + String(city)); // Display the city name
+  display.drawString(0, 12, "Temp: " + String(weatherData.tempCelsius, 1) + " C"); // Display temperature
+  display.drawString(0, 22, "Humidity: " + String(weatherData.humidity) + " %"); // Display humidity
+  display.drawString(0, 32, "Pressure: " + String(weatherData.pressure) + " hPa"); // Display pressure
+  display.drawString(0, 42, "Wind Speed: " + String(weatherData.windSpeed, 1) + " m/s"); // Display wind speed
+  display.drawString(0, 52, "Clouds: " + weatherData.sizeClouds); // Display cloud description  
+  display.display(); // Update the OLED display with the new content
 }
 
 // Function to handle button press and cycle through cities
 void handleButtonPress() {
   
-  currentCityIndex = (currentCityIndex + 1) % maxCities;
-  city = cities[currentCityIndex];
-  WeatherData weatherData = Get_payload(city);
-  Update_Display(weatherData);
+  currentCityIndex = (currentCityIndex + 1) % maxCities; // Cycle through cities
+  city = cities[currentCityIndex]; // Update the current city based on the button press
+  WeatherData weatherData = Get_payload(city); // Fetch weather data for the new city
+  Update_Display(weatherData); // Update the OLED display with the new weather data
 }
 
 void read_NTP() {
   // Configure time synchronization with hardware timezone rendering
-  configTzTime(time_zone, ntpServer, "pool.ntp.org");
+  configTzTime(time_zone, ntpServer, "pool.ntp.org"); //
 
   // Wait briefly for NTP adjustment to register locally
-  struct tm timeinfo;
-  while(!getLocalTime(&timeinfo)) {
+  struct tm timeinfo; // Structure to hold local time information
+  while(!getLocalTime(&timeinfo)) { // Attempt to get local time
+    display.println("Failed to obtain time from NTP server. Retrying..."); 
     heltec_delay(200);
   }
 }
 
 void printLocalTime() {
   read_NTP(); // Ensure NTP time is read and synchronized
-  struct tm timeinfo;
-  if(!getLocalTime(&timeinfo)) {
-    display.println("Time Error");
+  struct tm timeinfo; // Structure to hold local time information
+  if(!getLocalTime(&timeinfo)) { // Attempt to get local time
+    display.println("Time Error"); // If unsuccessful, display an error message
     return;
   }
 
-    // Format and print Date (YYYY-MM-DD)
-  char dateBuff[20];
-  strftime(dateBuff, sizeof(dateBuff), "%d-%m-%Y", &timeinfo);
-   // Format and print Time (HH:MM:SS)
-  display.setTextAlignment(TEXT_ALIGN_CENTER);
-  char timeBuff[20];
-  strftime(timeBuff, sizeof(timeBuff), "%H:%M:%S", &timeinfo);
-  display.setFont(ArialMT_Plain_24);
-  display.drawString(64, 26, timeBuff);
+  char dateBuff[20]; // Buffer to hold formatted date string
+  char timeBuff[20]; // Buffer to hold formatted time string
+  strftime(dateBuff, sizeof(dateBuff), "%d.%m.%Y", &timeinfo);  // Format and print Date (DD.MM.YYYY)
+  strftime(timeBuff, sizeof(timeBuff), "%H:%M:%S", &timeinfo); // Format and print Time (HH:MM:SS)
 
-  // Push buffer to the screen
-  display.display();
+  float local_temp = heltec_temperature(); 
+  // Get the local temperature from the Heltec board's internal sensor
+
+  display.clear(); // Clear the display buffer
+  display.setFont(ArialMT_Plain_10); // Set font for the display
+  display.setTextAlignment(TEXT_ALIGN_LEFT); // Set text alignment to left for the initial lines
+  display.drawString(0, 0, "NTP-Time:"); // Display the label for NTP time
+  display.drawString(64, 0, "Temp: " + String((local_temp - 32) * 5 / 9, 1) + " C"); // Display the local temperature with one decimal place
+  display.setTextAlignment(TEXT_ALIGN_CENTER); // Change text alignment to center for the date and time7  
+  
+  display.drawString(64, 12, dateBuff); // Display the formatted date at the center of the display
+  display.setFont(ArialMT_Plain_24); // Set a larger font for the time display
+  display.drawString(64, 26, timeBuff); // Display the formatted time at the center of the display
+  display.display(); // Update the OLED display with the new content
 }
 
 // Main setup function
 void setup() {
   // Initialize Heltec hardware (OLED, power management, etc.)
   heltec_ve(true); // IMPORTANT: HELTEC V3 has a power switch for the display, which must be enabled before initializing the display.
-  heltec_setup();
-  display.clear();
+  heltec_setup(); // Initialize Heltec library (sets up serial port and display)
+  display.clear(); 
   display.setFont(ArialMT_Plain_10);
   //
   display.display();
  
-  enable_wifi();
+  enable_wifi(); // Establish WiFi connection and display status on OLED
   // Fetch and display weather data for the initial city
-  WeatherData weatherData = Get_payload(city);
+  WeatherData weatherData = Get_payload(city); // Fetch weather data for the initial city
   // Update the display with the fetched weather data
-  Update_Display(weatherData);
+  Update_Display(weatherData); // Update the OLED display with the latest weather data
 }
 
 
@@ -190,20 +202,23 @@ void loop() {
   heltec_loop(); // important to get the infos about keypress
   
 // check for long press
-  if (button.event(OVER(1500))) {
+  if (button.event(OVER(1500))) { // Long press detected, display NTP time
     display.clear();
+    display.setFont(ArialMT_Plain_10);
+    display.setTextAlignment(TEXT_ALIGN_CENTER);
     display.drawString(0, 0, "NTP-Time:");
     printLocalTime();
     display.display();
-    heltec_delay(2000); // Wait for 2 seconds before returning to the main loop
+    heltec_delay(5000); // Display NTP time for 5 seconds
+     handleButtonPress(); // Return to the main loop and update the display with the next city
   }
 
   // check for short press
-  if (button.event(UNDER(1500))) {
+  if (button.event(UNDER(1500))) { // Short press detected, cycle through cities and update display
      handleButtonPress();
   }
   // Wait for a short period before the next loop iteration
-  heltec_delay(10); // Verhindert eine CPU-Überlastung
+  heltec_delay(10); //
 
 }
 
