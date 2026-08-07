@@ -5,6 +5,7 @@
 // Locations can be changed by button press (PRG).
 // WiFi credentials and API keys are stored securely in a separate header file.
 // The display updates periodically to show the latest weather information.
+// Recent changes include improved error handling and optimized display rendering.
 
 #include <Arduino.h> // Core Arduino library for ESP32
 #include <WiFi.h> // WiFi library for ESP32
