@@ -230,7 +230,7 @@ void show_Copyright_Info() {
   display.setTextAlignment(TEXT_ALIGN_CENTER);
   display.drawString(64, 0, "Weather Display V" + String(version));
   display.drawString(64, 12, String(compile_date));
-  display.drawString(64, 24, "by HE (2026)");
+  display.drawString(64, 24, "by Hardy6502 (2026)");
   display.drawString(64, 36, "All rights reserved.");
   // display.drawString(64, 48, "Bla@blubb.com");
   display.display();
