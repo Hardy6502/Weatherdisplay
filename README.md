@@ -157,4 +157,4 @@ To build and upload the project to your Heltec ESP32 board, follow these steps:
 - The display updates periodically to show the latest weather information.
 
 ## License
-This project is licensed under the MIT License. See the LICENSE file for details.
+This project is licensed under the MIT License. See the LICENSE file for details. 
